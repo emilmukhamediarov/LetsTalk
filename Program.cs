@@ -2,6 +2,7 @@ using LetsTalk.Domain.Entities;
 using LetsTalk.Options;
 using LetsTalk.Persistence;
 using LetsTalk.Services;
+using LetsTalk.Hubs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,22 @@ namespace LetsTalk
                 .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            var accessToken = context.Request.Query["access_token"];
+                            var path = context.HttpContext.Request.Path;
+
+                            if (!string.IsNullOrEmpty(accessToken) &&
+                                path.StartsWithSegments("/hubs/chat"))
+                            {
+                                context.Token = accessToken;
+                            }
+
+                            return Task.CompletedTask;
+                        }
+                    };
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,
@@ -54,10 +71,8 @@ namespace LetsTalk
             builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 
             builder.Services.AddControllers();
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
-
             builder.Services.AddSignalR();
+            builder.Services.AddEndpointsApiExplorer();
 
             builder.Services.AddSwaggerGen(options =>
             {
@@ -86,10 +101,10 @@ namespace LetsTalk
             }
 
             app.UseHttpsRedirection();
-            //app.MapHub<ChatHub>("/ChatHub");
             app.UseAuthentication();
             app.UseAuthorization();
 
+            app.MapHub<ChatHub>("/hubs/chat");
             app.MapControllers();
 
             app.Run();

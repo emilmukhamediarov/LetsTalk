@@ -2,9 +2,11 @@
 using LetsTalk.Domain.Enums;
 using LetsTalk.DTOs.Messages;
 using LetsTalk.Extensions;
+using LetsTalk.Hubs;
 using LetsTalk.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace LetsTalk.Controllers
@@ -15,9 +17,11 @@ namespace LetsTalk.Controllers
     public class MessagesController : ControllerBase
     {
         private readonly AppDbContext _db;
-        public MessagesController(AppDbContext db)
+        private readonly IHubContext<ChatHub> _hubContext;
+        public MessagesController(AppDbContext db, IHubContext<ChatHub> hubContext)
         {
             _db = db;
+            _hubContext = hubContext;
         }
 
         [HttpPost]
@@ -82,6 +86,10 @@ namespace LetsTalk.Controllers
 
             await _db.SaveChangesAsync();
 
+            var participantIds = conversation.Participants
+                    .Select(cp => cp.UserId.ToString())
+                    .ToList();
+
             var response = new MessageResponse(
                 message.Id,
                 conversationId,
@@ -92,6 +100,10 @@ namespace LetsTalk.Controllers
                 message.SentAt,
                 message.EditedAt
                 );
+
+            await _hubContext.Clients
+                .Users(participantIds)
+                .SendAsync("ReceiveMessage", response);
 
             return StatusCode(StatusCodes.Status201Created, response);
         }
