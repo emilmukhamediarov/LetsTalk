@@ -1,3 +1,4 @@
 <Solution>
-  <Project Path="LetsTalk.csproj" />
+  <Project Path="LetsTalk.Tests/LetsTalk.Tests.csproj" />
+  <Project Path="LetsTalk/LetsTalk.csproj" />
 </Solution>
