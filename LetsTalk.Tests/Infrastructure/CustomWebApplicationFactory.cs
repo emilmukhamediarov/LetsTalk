@@ -10,22 +10,15 @@ namespace LetsTalk.Tests.Infrastructure;
 
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
+    private readonly string _dbName = $"letstalk_tests_{Guid.NewGuid()}.sqlite";
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration((_, config) =>
-        {
-            config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Jwt:SecretKey"] = "SuperSecretTestKeyThatIsAtLeast32CharactersLong!"
-            });
-        });
-
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
 
             services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlite("Data Source=letstalk_tests.sqlite"));
+                options.UseSqlite($"Data Source={_dbName};Pooling=False"));
 
             using var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();
@@ -33,5 +26,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             db.Database.EnsureDeleted();
             db.Database.EnsureCreated();
         });
+    }
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+
+        if (disposing && File.Exists(_dbName))
+        {
+            File.Delete(_dbName);
+        }
     }
 }

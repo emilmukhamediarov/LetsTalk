@@ -10,19 +10,14 @@ using System.Net.Http.Json;
 
 namespace LetsTalk.Tests.Integration.Controllers
 {
-    public class AppUsersControllerTests : IClassFixture<CustomWebApplicationFactory>
+    public class AppUsersControllerTests
     {
-        private readonly HttpClient _client;
-        private readonly CustomWebApplicationFactory _factory;
-        public AppUsersControllerTests(CustomWebApplicationFactory factory)
-        {
-            _factory = factory;
-            _client = factory.CreateClient();
-        }
-
         [Fact]
         public async Task Register_WithValidData_ReturnsCreated()
         {
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
             var registerRequest = new RegisterRequest
             {
                 UserName = "RegisterTestUser",
@@ -30,11 +25,11 @@ namespace LetsTalk.Tests.Integration.Controllers
                 Password = "RegisterTestPassword123"
             };
 
-            var response = await _client.PostAsJsonAsync("api/auth/register", registerRequest);
+            var response = await client.PostAsJsonAsync("api/auth/register", registerRequest);
 
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-            using (var scope = _factory.Services.CreateScope())
+            using (var scope = factory.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
@@ -49,7 +44,10 @@ namespace LetsTalk.Tests.Integration.Controllers
         [Fact]
         public async Task Login_WithValidData_ReturnsSuccess()
         {
-            using (var scope = _factory.Services.CreateScope())
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            using (var scope = factory.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
@@ -74,7 +72,7 @@ namespace LetsTalk.Tests.Integration.Controllers
                 Password = "LoginTestPassword123"
             };
 
-            var response = await _client.PostAsJsonAsync("api/auth/login", loginRequest);
+            var response = await client.PostAsJsonAsync("api/auth/login", loginRequest);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -83,7 +81,10 @@ namespace LetsTalk.Tests.Integration.Controllers
         [Fact]
         public async Task Login_WithInvalidPassword_ReturnsUnauthorised()
         {
-            using (var scope = _factory.Services.CreateScope())
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            using (var scope = factory.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
@@ -108,7 +109,7 @@ namespace LetsTalk.Tests.Integration.Controllers
                 Password = "InvalidTestPassword1234"
             };
 
-            var response = await _client.PostAsJsonAsync("api/auth/login", loginRequest);
+            var response = await client.PostAsJsonAsync("api/auth/login", loginRequest);
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 
