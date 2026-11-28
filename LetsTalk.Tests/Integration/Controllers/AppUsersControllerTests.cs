@@ -3,9 +3,9 @@ using LetsTalk.DTOs.Auth;
 using LetsTalk.Persistence;
 using LetsTalk.Tests.Infrastructure;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace LetsTalk.Tests.Integration.Controllers
@@ -33,10 +33,21 @@ namespace LetsTalk.Tests.Integration.Controllers
             var response = await _client.PostAsJsonAsync("api/auth/register", registerRequest);
 
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+                var user = await db.AppUsers.FirstOrDefaultAsync(u => u.UserName == "RegisterTestUser");
+
+                Assert.NotNull(user);
+                Assert.NotEqual("RegisterTestPassword123", user.PasswordHash);
+
+            }
         }
 
         [Fact]
-        public async Task Login_WithValidData_ReturnsSucess()
+        public async Task Login_WithValidData_ReturnsSuccess()
         {
             using (var scope = _factory.Services.CreateScope())
             {
@@ -66,6 +77,40 @@ namespace LetsTalk.Tests.Integration.Controllers
             var response = await _client.PostAsJsonAsync("api/auth/login", loginRequest);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        }
+
+        [Fact]
+        public async Task Login_WithInvalidPassword_ReturnsUnauthorised()
+        {
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
+
+                var user = new AppUser
+                {
+                    Id = Guid.NewGuid(),
+                    UserName = "InvalidTestUser",
+                    Email = "InvalidTestUser@example.com",
+                    PasswordHash = "InvalidTestPassword123",
+                    CreatedAt = DateTimeOffset.UtcNow
+                };
+
+                user.PasswordHash = hasher.HashPassword(user, user.PasswordHash);
+                db.Add(user);
+                await db.SaveChangesAsync();
+            }
+
+            var loginRequest = new LoginRequest
+            {
+                Email = "InvalidTestUser@example.com",
+                Password = "InvalidTestPassword1234"
+            };
+
+            var response = await _client.PostAsJsonAsync("api/auth/login", loginRequest);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 
         }
     }
